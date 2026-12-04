@@ -1,0 +1,4 @@
+Use ORM for database.
+Use Docker.
+Use good design patterns.
+Use Single page app architecture.

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Support Desk</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script src="./app.js" type="module"></script>
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <span class="brand-icon" aria-hidden="true">SD</span>
+            <span>Support Desk</span>
+        </div>
+    </header>
+    <main class="workspace">
+        <h1>Support tickets</h1>
+        <p class="intro">Create a request and track it through resolution.</p>
+        <div class="columns">
+            <section class="panel composer" aria-labelledby="form-title">
+                <h2 id="form-title">New ticket</h2>
+                <form id="ticket-form">
+                    <label for="title">Title</label>
+                    <input id="title" name="title" required maxlength="100" placeholder="e.g. Can't access my account">
+                    <label for="description">Description</label>
+                    <textarea id="description" name="description" required maxlength="2000" rows="5" placeholder="Describe what happened."></textarea>
+                    <button type="submit" disabled>Create ticket</button>
+                </form>
+            </section>
+            <section class="panel queue" aria-labelledby="queue-title">
+                <div class="queue-header">
+                    <h2 id="queue-title" tabindex="-1">Ticket queue</h2>
+                    <span id="ticket-count"></span>
+                </div>
+                <p id="queue-state" class="queue-state">Loading tickets…</p>
+                <button id="retry" class="secondary" type="button" hidden>Retry</button>
+                <ul id="ticket-list" class="ticket-list"></ul>
+                <template id="ticket-template">
+                    <li class="ticket">
+                        <div class="ticket-top">
+                            <span class="ticket-id"></span>
+                            <span class="status"></span>
+                        </div>
+                        <h3></h3>
+                        <p class="description"></p>
+                        <div class="ticket-actions">
+                            <button class="secondary resolve" type="button">Mark resolved</button>
+                            <button class="secondary draft" type="button" hidden>Suggest reply</button>
+                        </div>
+                        <div class="draft-result" hidden>
+                            <p><strong>Suggested reply</strong></p>
+                            <p class="draft-text"></p>
+                            <p class="draft-sources"></p>
+                        </div>
+                    </li>
+                </template>
+            </section>
+        </div>
+        <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
+    </main>
+</body>
+</html>
