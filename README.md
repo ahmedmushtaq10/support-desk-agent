@@ -1,6 +1,6 @@
 # Support Desk
 
-The frontend is a static site and the backend is a Flask JSON API. There is no JavaScript build step. Flask is the only direct Python dependency.
+The frontend is a static site and the backend is a Flask JSON API. There is no JavaScript build step. The backend uses Flask and python-dotenv.
 
 ```text
 frontend/
@@ -27,10 +27,23 @@ From PowerShell with Python 3.11 or newer:
 Set-Location 'D:\Support_Desk'
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
-.\.venv\Scripts\python.exe -m flask --app backend.app run --debug --port 5001
 ```
 
-Skip virtual environment creation and installation if they are already set up. The API is at <http://127.0.0.1:5001/api/tickets>. It keeps using the existing database at `instance/tickets.sqlite3`.
+If `.env` is missing, copy `.env.example` to `.env` before starting Flask:
+
+```powershell
+if (!(Test-Path -LiteralPath '.env')) {
+    Copy-Item -LiteralPath '.env.example' -Destination '.env'
+}
+```
+
+Set `SUPPORT_DESK_DATABASE` explicitly. The template points to the existing local database at `instance/tickets.sqlite3`. Paths relative to the project work from any working directory. Process environment variables override the local file. Keep `.env` local and commit only the template.
+
+Start the API at <http://127.0.0.1:5001/api/tickets>:
+
+```powershell
+.\.venv\Scripts\python.exe -m flask --app backend.app run --debug --port 5001
+```
 
 ## Start the frontend
 
@@ -41,7 +54,7 @@ Set-Location 'D:\Support_Desk'
 python -m http.server 8000 --bind 127.0.0.1 --directory frontend
 ```
 
-Open <http://127.0.0.1:8000>. The browser treats different ports as different origins. Flask grants CORS access to the frontend's origin. If you change the frontend address, set `SUPPORT_DESK_FRONTEND_ORIGIN` before starting Flask. If you change the backend address, update `frontend/config.js`. Both servers are for local development. This app has no login.
+Open <http://127.0.0.1:8000>. The browser treats different ports as different origins. Set `SUPPORT_DESK_FRONTEND_ORIGIN` in `.env` to allow the separate frontend. Leave it unset for same-origin hosting. If you change the backend address, update the public URL in `frontend/config.js`. The static frontend does not load `.env`. Both servers are for local development. This app has no login.
 
 ## Follow a request
 
@@ -60,11 +73,12 @@ Tests use temporary SQLite databases and simulate Gemini calls.
 
 ## Enable optional Gemini replies
 
-Create a key in [Google AI Studio](https://aistudio.google.com/apikey) and check free-tier availability for your project. Stop Flask and restart it from PowerShell with the key in the backend's environment:
+Create a key in [Google AI Studio](https://aistudio.google.com/apikey) and check free-tier availability for your project. Set `GEMINI_API_KEY` and `GEMINI_MODEL` in the local `.env` or in the backend's process environment, then restart Flask.
 
-```powershell
-$env:GEMINI_API_KEY = Read-Host 'Gemini API key' -MaskInput
-.\.venv\Scripts\python.exe -m flask --app backend.app run --debug --port 5001
-```
+The frontend reads only an enabled flag from `GET /api/config`. Reload the page and click **Suggest reply** on a fictional ticket about an expired password reset link. Follow `draft_reply` in `backend/gemini.py` to see the model request one article search and use its results to draft a reply. Use fictional data with the free tier. To disable Gemini, clear the key from both `.env` and the process environment, then restart Flask.
 
-`-MaskInput` requires PowerShell 7. The frontend reads only an enabled flag from `GET /api/config`. Reload the page and click **Suggest reply** on a fictional ticket about an expired password reset link. Follow `draft_reply` in `backend/gemini.py` to see the model request one article search and use its results to draft a reply. Use fictional data with the free tier. To disable Gemini, run `Remove-Item Env:GEMINI_API_KEY` and restart Flask.
+## When part of the app is unavailable
+
+- If the browser cannot check Gemini availability, it shows a notice and keeps ticket management available. Drafting is optional and should never hold up the queue.
+- If a completed article search finds no match, the draft asks for clarification instead of giving advice without a source. If Gemini skips the search or returns an incomplete response, the app reports an error.
+- If an API error arrives without the expected JSON message, the browser shows the HTTP status. This gives the user a useful signal when the server or a proxy sends a non-API error page.
