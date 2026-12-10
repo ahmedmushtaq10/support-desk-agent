@@ -17,13 +17,16 @@ class TicketTests(unittest.TestCase):
             "/api/tickets",
             json={"title": " Login issue ", "description": "The sign-in link expired."},
         )
+
         self.assertEqual(created.status_code, 201)
         ticket = created.get_json()
         self.assertEqual(ticket["title"], "Login issue")
         self.assertEqual(ticket["status"], "open")
 
+        # A new app instance can only recover the ticket from the same database.
         restarted = create_app(self.config).test_client()
         self.assertEqual(restarted.get("/api/tickets").get_json(), [ticket])
+
         path = f"/api/tickets/{ticket['id']}/resolve"
         self.assertEqual(restarted.patch(path).get_json()["status"], "resolved")
         self.assertEqual(restarted.patch(path).status_code, 200)
@@ -34,16 +37,21 @@ class TicketTests(unittest.TestCase):
 
     def test_invalid_body_is_rejected_without_inserting_a_ticket(self):
         invalid = self.client.post(
-            "/api/tickets", json={"title": "  ", "description": "Example"}
+            "/api/tickets",
+            json={"title": "  ", "description": "Example"},
         )
+
         self.assertEqual(invalid.status_code, 400)
         self.assertIn("error", invalid.get_json())
         self.assertEqual(self.client.get("/api/tickets").get_json(), [])
 
     def test_malformed_json_gets_a_json_error(self):
         response = self.client.post(
-            "/api/tickets", data="{", content_type="application/json"
+            "/api/tickets",
+            data="{",
+            content_type="application/json",
         )
+
         self.assertEqual(response.status_code, 400)
         self.assertIn("error", response.get_json())
 

@@ -8,17 +8,35 @@ const queueState = document.querySelector("#queue-state");
 const queueTitle = document.querySelector("#queue-title");
 const count = document.querySelector("#ticket-count");
 const feedback = document.querySelector("#feedback");
+const draftingNotice = document.querySelector("#drafting-notice");
 const retry = document.querySelector("#retry");
 
+// Keep a browser-side copy for rendering. The API owns the saved tickets.
 const state = { tickets: [], loaded: false, geminiEnabled: false };
 
 async function requestJson(path, options)
 {
     const response = await fetch(API_BASE_URL + path, options);
-    const data = await response.json();
+    let data;
 
+    try
+    {
+        data = await response.json();
+    }
+    catch
+    {
+        // A proxy or server failure can send an HTML page instead of API JSON.
+        throw new Error(`The API returned an invalid response (HTTP ${response.status}).`);
+    }
+
+    // fetch resolves for HTTP errors too, so check the status before using the data.
     if (!response.ok)
-        throw new Error(data.error || "The request failed.");
+    {
+        if (typeof data?.error !== "string" || !data.error.trim())
+            throw new Error(`The API rejected the request (HTTP ${response.status}).`);
+
+        throw new Error(data.error);
+    }
 
     return data;
 }
@@ -36,6 +54,10 @@ function renderTicket(ticket)
     const resolve = item.querySelector(".resolve");
     const resolved = ticket.status === "resolved";
 
+    if (ticket.status !== "open" && !resolved)
+        throw new Error("The API returned a ticket with an unknown status.");
+
+    // Render submitted values as text so the browser never parses them as HTML.
     item.querySelector(".ticket-id").textContent = `#${ticket.id}`;
     item.querySelector("h3").textContent = ticket.title;
     item.querySelector(".description").textContent = ticket.description;
@@ -43,10 +65,10 @@ function renderTicket(ticket)
     status.classList.toggle("resolved", resolved);
     resolve.hidden = resolved;
     resolve.addEventListener("click", () => resolveTicket(ticket.id, resolve));
+
     const draft = item.querySelector(".draft");
     draft.hidden = !state.geminiEnabled;
-    if (state.geminiEnabled)
-        draft.addEventListener("click", () => suggestReply(ticket.id, draft));
+    draft.addEventListener("click", () => suggestReply(ticket.id, draft));
 
     return item;
 }
@@ -68,27 +90,45 @@ async function loadTickets()
 {
     retry.hidden = true;
     queueState.textContent = "Loading tickets…";
+
     try
     {
-        const [tickets, config] = await Promise.all([
-            requestJson("/api/tickets"),
-            requestJson("/api/config").catch(() => ({ gemini_enabled: false })),
-        ]);
-        state.tickets = tickets;
-        state.geminiEnabled = config.gemini_enabled;
+        state.tickets = await requestJson("/api/tickets");
+        renderQueue();
         state.loaded = true;
         submit.disabled = false;
-        renderQueue();
     }
-    catch
+    catch (error)
     {
-        queueState.textContent = "Could not load the ticket queue.";
+        queueState.textContent = `Could not load the ticket queue. ${error.message}`;
         retry.hidden = false;
+    }
+}
+
+async function loadDraftAvailability()
+{
+    try
+    {
+        const config = await requestJson("/api/config");
+        if (typeof config?.gemini_enabled !== "boolean")
+            throw new Error("The API response is missing a valid Gemini setting.");
+
+        state.geminiEnabled = config.gemini_enabled;
+
+        // The queue may already be visible when this independent request finishes.
+        for (const button of list.querySelectorAll(".draft"))
+            button.hidden = !state.geminiEnabled;
+    }
+    catch (error)
+    {
+        // Keep ticket management available while showing that drafting failed to load.
+        draftingNotice.textContent = `Could not check whether AI drafting is available. ${error.message}`;
     }
 }
 
 async function createTicket(event)
 {
+    // Submit with fetch so the browser can stay on this page.
     event.preventDefault();
     if (!state.loaded || submit.disabled)
         return;
@@ -103,6 +143,7 @@ async function createTicket(event)
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(fields),
         });
+        // Render the saved response, including the server-generated ID and status.
         state.tickets.unshift(ticket);
         list.prepend(renderTicket(ticket));
         renderQueueSummary();
@@ -122,6 +163,7 @@ async function createTicket(event)
 
 async function resolveTicket(id, button)
 {
+    const status = button.closest(".ticket").querySelector(".status");
     button.disabled = true;
     showFeedback(`Resolving ticket #${id}…`);
     try
@@ -130,16 +172,13 @@ async function resolveTicket(id, button)
         const index = state.tickets.findIndex((ticket) => ticket.id === id);
         state.tickets[index] = updated;
         const hadFocus = document.activeElement === button;
-        const item = button.closest(".ticket");
-        if (item)
-        {
-            const status = item.querySelector(".status");
-            status.textContent = "Resolved";
-            status.classList.add("resolved");
-            button.hidden = true;
-            if (hadFocus)
-                queueTitle.focus();
-        }
+        status.textContent = "Resolved";
+        status.classList.add("resolved");
+        button.hidden = true;
+
+        // Keep keyboard focus in the queue when the focused button is hidden.
+        if (hadFocus)
+            queueTitle.focus();
 
         showFeedback(`Ticket #${id} resolved.`);
     }
@@ -160,6 +199,7 @@ async function suggestReply(id, button)
     try
     {
         const data = await requestJson(`/api/tickets/${id}/draft`, { method: "POST" });
+        // The response is a draft for the user to read, and it may contain markup.
         result.querySelector(".draft-text").textContent = data.draft;
         result.querySelector(".draft-sources").textContent = data.sources.length
             ? `Articles consulted: ${data.sources.join(", ")}`
@@ -180,3 +220,4 @@ async function suggestReply(id, button)
 form.addEventListener("submit", createTicket);
 retry.addEventListener("click", loadTickets);
 loadTickets();
+loadDraftAvailability();

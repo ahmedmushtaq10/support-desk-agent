@@ -1,3 +1,4 @@
+/* Shared colours and spacing keep the form and queue consistent. */
 :root {
     color-scheme: light;
     --background: #f5f7fa;
@@ -8,6 +9,7 @@
     --accent: #2548b2;
     --accent-hover: #1d388c;
     --radius: 14px;
+    /* Use a generic font if the browser does not support the system UI font. */
     font-family: system-ui, sans-serif;
 }
 
@@ -15,6 +17,7 @@
     box-sizing: border-box;
 }
 
+/* Keep the HTML hidden attribute effective even on elements styled as grids. */
 [hidden] {
     display: none !important;
 }
@@ -85,6 +88,7 @@ h3 {
     color: var(--muted);
 }
 
+/* Let the queue use more space while keeping both columns shrinkable. */
 .columns {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
@@ -221,6 +225,7 @@ button:disabled {
     color: #175f44;
 }
 
+/* Keep ticket line breaks and wrap long strings within the card. */
 .description {
     color: var(--muted);
     white-space: pre-wrap;
@@ -237,6 +242,12 @@ button:disabled {
     color: #a32932;
 }
 
+#drafting-notice:empty {
+    margin: 0;
+    min-height: 0;
+}
+
+/* Stack the form above the queue when two columns no longer fit. */
 @media (max-width: 700px) {
     .columns {
         grid-template-columns: minmax(0, 1fr);
