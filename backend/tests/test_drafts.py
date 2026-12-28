@@ -141,3 +141,27 @@ class DraftTests(unittest.TestCase):
 
         with self.assertRaisesRegex(GeminiError, "did not complete"):
             generate_content("fake-test-key", "fake-model", {})
+
+    @patch("backend.gemini.urlopen")
+    def test_dotted_model_id_is_used_in_the_gemini_url(self, open_url):
+        open_url.return_value.__enter__.return_value.read.return_value = (
+            b'{"candidates":[{"finishReason":"STOP",'
+            b'"content":{"parts":[{"text":"Draft"}]}}]}'
+        )
+
+        result = generate_content("fake-test-key", "gemini-3.1-flash-lite", {})
+
+        self.assertEqual(result, {"parts": [{"text": "Draft"}]})
+        request = open_url.call_args.args[0]
+        self.assertEqual(
+            request.full_url,
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            "gemini-3.1-flash-lite:generateContent",
+        )
+
+    @patch("backend.gemini.urlopen")
+    def test_model_resource_name_is_rejected_before_the_request(self, open_url):
+        with self.assertRaisesRegex(GeminiError, "without a prefix"):
+            generate_content("fake-test-key", "models/gemini-3.1-flash-lite", {})
+
+        open_url.assert_not_called()

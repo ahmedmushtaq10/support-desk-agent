@@ -65,7 +65,8 @@ def search_articles(query):
 
 
 def generate_content(key, model, payload):
-    if not re.fullmatch(r"[a-zA-Z0-9_-]+", model):
+    # Versioned model IDs can contain periods. A bare ID cannot contain a path.
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*", model):
         raise GeminiError("GEMINI_MODEL must be a model ID without a prefix.")
 
     url = (
