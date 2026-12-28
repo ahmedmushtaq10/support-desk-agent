@@ -63,6 +63,15 @@ Open <http://127.0.0.1:8000>. The browser treats different ports as different or
 3. In `backend/tickets.py`, `create_ticket` validates the input. Try an all-spaces title and check the `400` response.
 4. In `backend/ticket_store.py`, `create_ticket` binds values to a SQL insert, commits the transaction, and returns the saved row. Flask sends that row back with `201 Created`.
 
+## Debug the frontend and backend together
+
+1. Open the `D:\Support_Desk` folder in VS Code. Use the **Python** and **Python Debugger** extensions and make sure the project's `.venv` and `.env` are set up. This launch uses Microsoft Edge for JavaScript debugging.
+2. Stop any manually started Support Desk servers so ports 5001 and 8000 are free. In **Run and Debug**, select **Support Desk: Full stack** and press **F5**. VS Code starts Flask, then the static frontend server, then a debug window in Edge.
+3. Set a breakpoint at `const fields = Object.fromEntries(new FormData(form));` in `frontend/app.js` and another at `data = request.get_json()` in `backend/tickets.py`.
+4. Submit a sample ticket in the Edge window. Execution pauses in JavaScript before it sends the request. Press **F5** to continue to Flask and inspect the parsed body by stepping over `request.get_json()`. Continue again to see the page update.
+
+Stop the **Support Desk: Full stack** session to stop the sessions it launched. Flask's own debugger and reloader are disabled for this profile so VS Code can debug the single process handling API requests. Restart the session after changing Python code.
+
 ## Run the tests
 
 ```powershell
